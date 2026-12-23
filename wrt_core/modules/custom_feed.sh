@@ -570,7 +570,7 @@ install_custom_feed() {
         cups tcping v2ray-geodata
         luci-app-openclash
         luci-app-homeproxy luci-app-mosdns geo2txt
-        luci-app-passwall nikki luci-app-nikki mihomo-meta
+        luci-app-passwall nikki luci-app-nikki mihomo-meta momo luci-app-momo
         open-app-filter luci-app-oaf lucky luci-app-lucky luci-app-easytier
         luci-app-upnp miniupnpd
         luci-app-emmc-health luci-app-airoha-npu luci-app-wolultra luci-app-mini-diskmanager
@@ -615,6 +615,7 @@ install_custom_feed() {
         "sbwml/luci-app-mosdns|https://github.com/sbwml/luci-app-mosdns.git|v5|mosdns luci-app-mosdns geo2txt"
         "Openwrt-Passwall/openwrt-passwall|https://github.com/Openwrt-Passwall/openwrt-passwall.git|main|luci-app-passwall"
         "nikkinikki-org/OpenWrt-nikki|https://github.com/nikkinikki-org/OpenWrt-nikki.git|main|nikki luci-app-nikki mihomo-meta"
+        "nikkinikki-org/OpenWrt-momo|https://github.com/nikkinikki-org/OpenWrt-momo.git|main|momo luci-app-momo"
         "dqsq2e2/luci-app-zTC1Control|https://github.com/dqsq2e2/luci-app-zTC1Control.git|main|luci-app-ztc1control"
     )
 
