@@ -1,0 +1,25 @@
+#!/bin/sh
+# CLX S20M personal defaults: LAN 10.0.0.223/24 with DHCP server on,
+# so a PC plugged straight into a LAN port gets an address automatically.
+# Runs once; marker in overlay prevents re-applying on sysupgrade.
+[ -f /etc/.s20m_defaults_applied ] && exit 0
+board="$(cat /tmp/sysinfo/board_name 2>/dev/null)"
+case "$board" in
+    clx,s20m) ;;
+    *) exit 0 ;;
+esac
+uci set network.lan.ipaddr='10.0.0.223'
+uci set network.lan.netmask='255.255.255.0'
+uci -q delete network.lan.gateway
+uci -q delete network.lan.dns
+uci commit network
+uci set dhcp.lan.ignore='0'
+uci set dhcp.lan.dhcpv4='server'
+uci set dhcp.lan.start='100'
+uci set dhcp.lan.limit='150'
+uci set dhcp.lan.leasetime='12h'
+uci set dhcp.lan.dhcpv6='disabled'
+uci set dhcp.lan.ra='disabled'
+uci commit dhcp
+touch /etc/.s20m_defaults_applied
+exit 0
