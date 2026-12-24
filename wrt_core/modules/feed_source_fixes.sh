@@ -460,7 +460,7 @@ update_mosdns_deconfig() {
 fix_quickstart() {
     local file_path="$(get_custom_feed_worktree_dir)/luci-app-quickstart/luasrc/controller/istore_backend.lua"
     local makefile_path="$(get_custom_feed_worktree_dir)/quickstart/Makefile"
-    local url="https://gist.githubusercontent.com/puteulanus/1c180fae6bccd25e57eb6d30b7aa28aa/raw/istore_backend.lua"
+    local url="https://raw.githubusercontent.com/linkease/nas-packages-luci/main/luci/luci-app-quickstart/luasrc/controller/istore_backend.lua"
     if [ -f "$file_path" ]; then
         echo "正在修复 quickstart..."
         if ! curl_retry -fsSL -o "$file_path" "$url"; then
