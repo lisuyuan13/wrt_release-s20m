@@ -635,6 +635,15 @@ install_custom_feed() {
             ;;
     esac
 
+    # Use reF1nd sing-box fork instead of upstream SagerNet
+    if [ -f "$custom_feed_dir/sing-box/Makefile" ]; then
+        sed -i 's|^PKG_UPSTREAM_VERSION:=.*|PKG_UPSTREAM_VERSION:=1.15.0-beta.2-reF1nd|' "$custom_feed_dir/sing-box/Makefile"
+        sed -i 's|SagerNet/sing-box|reF1nd/sing-box|' "$custom_feed_dir/sing-box/Makefile"
+        sed -i 's|^PKG_HASH:=.*|PKG_HASH:=a7bbbd6c507019179aae1f8931fd3237fca87dfd9e0603316140dd4eaba54308|' "$custom_feed_dir/sing-box/Makefile"
+        sed -i '/^PKG_RELEASE:=/a PKG_VERSION:=1.15.0_beta2_ref1nd' "$custom_feed_dir/sing-box/Makefile"
+        echo "sing-box source switched to reF1nd v1.15.0-beta.2-reF1nd"
+    fi
+
     if [[ ${DAED_PACKAGES_ENABLED:-0} == "1" ]]; then
         # Keep sibling directories: luci-app-daede installs defaults from ../dae and ../daed.
         custom_feed_sources+=(
