@@ -1,0 +1,40 @@
+#!/bin/sh
+# CLX S20M personal partition mounts: p7 overlay(extroot) p8 docker p9 data p6 backup.
+# Detects partitions by filesystem label; if extroot not yet active, writes fstab and reboots once.
+board="$(cat /tmp/sysinfo/board_name 2>/dev/null)"
+case "$board" in
+    clx,s20m) ;;
+    *) exit 0 ;;
+esac
+ov_dev="$(blkid -L overlay 2>/dev/null)"
+dk_dev="$(blkid -L docker 2>/dev/null)"
+da_dev="$(blkid -L data 2>/dev/null)"
+pc_dev="$(blkid -L permanent_config 2>/dev/null)"
+[ -n "$ov_dev" ] || exit 0
+# Already on extroot: nothing to do.
+if grep -q " $ov_dev /overlay " /proc/mounts 2>/dev/null || grep -q "^$ov_dev /overlay " /proc/mounts; then
+    exit 0
+fi
+[ -f /etc/.s20m_mounts_applied ] && exit 0
+add_mount() {
+    dev="$1"; target="$2"
+    [ -n "$dev" ] || return 0
+    uuid="$(blkid -s UUID -o value "$dev" 2>/dev/null)"
+    [ -n "$uuid" ] || return 0
+    uci -q delete "fstab.@$target" 2>/dev/null
+    sec="$(uci add fstab mount)"
+    uci set "fstab.$sec.target=$target"
+    uci set "fstab.$sec.uuid=$uuid"
+    uci set "fstab.$sec.enabled=1"
+}
+# clear existing mount sections to avoid duplicates
+while uci -q delete fstab.@mount[0]; do :; done
+add_mount "$ov_dev" "/overlay"
+add_mount "$dk_dev" "/opt/docker"
+add_mount "$da_dev" "/mnt/data"
+add_mount "$pc_dev" "/mnt/mmcblk0p6"
+uci commit fstab
+touch /etc/.s20m_mounts_applied
+sync
+(sleep 3; reboot) &
+exit 0
