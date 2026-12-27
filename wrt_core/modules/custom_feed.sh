@@ -735,7 +735,7 @@ install_custom_feed() {
         sed -i 's|^PKG_UPSTREAM_VERSION:=.*|PKG_UPSTREAM_VERSION:=1.15.0-beta.2-reF1nd|' "$custom_feed_dir/sing-box/Makefile"
         sed -i 's|SagerNet/sing-box|reF1nd/sing-box|' "$custom_feed_dir/sing-box/Makefile"
         sed -i 's|^PKG_HASH:=.*|PKG_HASH:=a7bbbd6c507019179aae1f8931fd3237fca87dfd9e0603316140dd4eaba54308|' "$custom_feed_dir/sing-box/Makefile"
-        sed -i '/^PKG_RELEASE:=/a PKG_VERSION:=1.15.0_beta2_ref1nd' "$custom_feed_dir/sing-box/Makefile"
+        sed -i '/^PKG_RELEASE:=/a PKG_VERSION:=1.15.0_beta2' "$custom_feed_dir/sing-box/Makefile"
         echo "sing-box source switched to reF1nd v1.15.0-beta.2-reF1nd"
     fi
     # Upstream sing-box patches do not apply to reF1nd source; drop them
