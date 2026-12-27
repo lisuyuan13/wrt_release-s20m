@@ -738,6 +738,8 @@ install_custom_feed() {
         sed -i '/^PKG_RELEASE:=/a PKG_VERSION:=1.15.0_beta2_ref1nd' "$custom_feed_dir/sing-box/Makefile"
         echo "sing-box source switched to reF1nd v1.15.0-beta.2-reF1nd"
     fi
+    # Upstream sing-box patches do not apply to reF1nd source; drop them
+    rm -rf "$custom_feed_dir/sing-box/patches"
 
     if [[ ${DAED_PACKAGES_ENABLED:-0} == "1" ]]; then
         fix_daede_luci_host_depends "$custom_feed_dir/luci-app-daede" || return 1
