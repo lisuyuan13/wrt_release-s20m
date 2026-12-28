@@ -121,6 +121,7 @@ fix_default_set() {
     install -Dm544 "$BASE_PATH/patches/992_set-wifi-uci.sh" "$BUILD_DIR/package/base-files/files/etc/uci-defaults/992_set-wifi-uci.sh"
     install -Dm544 "$BASE_PATH/patches/993_s20m_defaults" "$BUILD_DIR/package/base-files/files/etc/uci-defaults/993_s20m_defaults"
     install -Dm544 "$BASE_PATH/patches/994_s20m_mounts" "$BUILD_DIR/package/base-files/files/etc/uci-defaults/994_s20m_mounts"
+    install -Dm644 "$BASE_PATH/patches/locale.sh" "$BUILD_DIR/package/base-files/files/etc/profile.d/locale.sh"
 
     if [ -f "$BUILD_DIR/package/emortal/autocore/files/tempinfo" ] && [ -f "$BASE_PATH/patches/autocore-tempinfo-hwmon.patch" ]; then
         if grep -q "hwmon driver name" "$BUILD_DIR/package/emortal/autocore/files/tempinfo"; then
