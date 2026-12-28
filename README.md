@@ -91,8 +91,9 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 云编译空间策略：
 
 - 监听配置沿用工作流的并发限制，避免过多大型多设备任务同时发布和写缓存。
-- Actions 缓存只保存 `.ccache`、host staging 和 toolchain staging，不保存目标 `build_dir`、目标 staging 或固件输出。
-- ccache 上限为 2 GiB；普通 Build 产物只保留 3 天。
+- Actions 缓存分开保存 `.ccache` + host/toolchain staging 与下载缓存；`S20-WIFI-NO` 额外保存 `dl/` 源码包（含 Go module cache）和 `tmp/go-build`。不保存目标 `build_dir`、目标 staging 或固件输出。
+- 缓存恢复优先匹配当前上游提交，匹配不到时回退到同机型最近一次缓存，避免上游更新后整套工具链冷启动；新缓存保存后再清理旧代际，每类保留最近 2 份。
+- ccache 上限默认 2 GiB，`S20-WIFI-NO` 为 5 GiB；普通 Build 产物只保留 3 天。
 - `MEDIATEK-WIFI-YES/NO` 和 S20 系列配置不再额外打包所有 kmod，避免在固件之外再次生成大型重复归档。
 - Release 上传后执行 `make clean` 并删除目标构建目录、目标 staging、`bin` 和临时发布目录，但保留可复用的 host/toolchain 缓存。
 - 监听配置各保留最近 2 个 Release；维护任务清理过期普通缓存和已完成的工作流记录，并为每个配置保留最近 5 个成功指纹标记。

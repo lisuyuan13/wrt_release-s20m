@@ -68,6 +68,12 @@ jobs:
     steps:
       - name: Free Disk Space
         run: |
+          available_gb=$(df --output=avail -BG . | tail -n 1 | tr -dc '0-9')
+          if (( available_gb >= 50 )); then
+            echo "Available disk space is ${available_gb}G; skipping disk cleanup."
+            df -hT
+            exit 0
+          fi
           sudo rm -rf /usr/local/lib/android || true
           sudo rm -rf /usr/share/dotnet || true
           sudo rm -rf /opt/ghc || true
@@ -104,21 +110,41 @@ jobs:
           sanitize_cache_key_part() { printf '%s' "$1" | tr -c 'A-Za-z0-9_.-' '_'; }
           echo "ADD_CONFIG_FRAGMENTS_KEY=$(sanitize_cache_key_part "$RAW_ADD_CONFIG_FRAGMENTS")" >> $GITHUB_ENV
           echo "REMOVE_CONFIG_FRAGMENTS_KEY=$(sanitize_cache_key_part "$RAW_REMOVE_CONFIG_FRAGMENTS")" >> $GITHUB_ENV
+          if [[ "${{ inputs.model }}" == "S20-WIFI-NO" ]]; then
+            echo "CCACHE_MAXSIZE=5G" >> $GITHUB_ENV
+          fi
 
       - name: Pre Clone
         run: ./wrt_core/pre_clone_action.sh ${{ inputs.model }}
 
-      - name: Cache Dependencies
-        uses: actions/cache@v6.1.0
+      - name: Restore Toolchain Cache
+        id: cache-toolchain-restore
+        uses: actions/cache/restore@v6.1.0
         with:
           path: |
             ./action_build/.ccache
             ./action_build/staging_dir/host*
             ./action_build/staging_dir/tool*
-          key: ${{ matrix.os }}-${{ inputs.model }}-${{ hashFiles('**/repo_flag') }}-${{ env.ADD_CONFIG_FRAGMENTS_KEY }}-${{ env.REMOVE_CONFIG_FRAGMENTS_KEY }}-${{ env.BUILD_DATE }}
+          key: ${{ matrix.os }}-${{ inputs.model }}-toolchain-${{ hashFiles('**/repo_flag') }}-${{ env.ADD_CONFIG_FRAGMENTS_KEY }}-${{ env.REMOVE_CONFIG_FRAGMENTS_KEY }}-${{ env.BUILD_DATE }}
           restore-keys: |
-            ${{ matrix.os }}-${{ inputs.model }}-${{ hashFiles('**/repo_flag') }}-${{ env.ADD_CONFIG_FRAGMENTS_KEY }}-${{ env.REMOVE_CONFIG_FRAGMENTS_KEY }}-
+            ${{ matrix.os }}-${{ inputs.model }}-toolchain-${{ hashFiles('**/repo_flag') }}-${{ env.ADD_CONFIG_FRAGMENTS_KEY }}-${{ env.REMOVE_CONFIG_FRAGMENTS_KEY }}-
+            ${{ matrix.os }}-${{ inputs.model }}-toolchain-${{ hashFiles('**/repo_flag') }}-
+            ${{ matrix.os }}-${{ inputs.model }}-toolchain-
             ${{ matrix.os }}-${{ inputs.model }}-${{ hashFiles('**/repo_flag') }}-
+
+      - name: Restore Download Cache
+        id: cache-downloads-restore
+        if: ${{ inputs.model == 'S20-WIFI-NO' }}
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ./action_build/dl
+            ./action_build/tmp/go-build
+          key: ${{ matrix.os }}-${{ inputs.model }}-downloads-${{ hashFiles('**/repo_flag') }}-${{ env.ADD_CONFIG_FRAGMENTS_KEY }}-${{ env.REMOVE_CONFIG_FRAGMENTS_KEY }}-${{ env.BUILD_DATE }}
+          restore-keys: |
+            ${{ matrix.os }}-${{ inputs.model }}-downloads-${{ hashFiles('**/repo_flag') }}-${{ env.ADD_CONFIG_FRAGMENTS_KEY }}-${{ env.REMOVE_CONFIG_FRAGMENTS_KEY }}-
+            ${{ matrix.os }}-${{ inputs.model }}-downloads-${{ hashFiles('**/repo_flag') }}-
+            ${{ matrix.os }}-${{ inputs.model }}-downloads-
 
       - name: Refresh the cache
         run: |
@@ -152,6 +178,8 @@ jobs:
           du -sh "${GITHUB_WORKSPACE}" 2>/dev/null || true
           du -sh ./action_build/.ccache 2>/dev/null || true
           du -sh ./action_build/staging_dir 2>/dev/null || true
+          du -sh ./action_build/dl 2>/dev/null || true
+          du -sh ./action_build/tmp/go-build 2>/dev/null || true
           du -sh ./firmware 2>/dev/null || true
           echo "=================================================="
 
@@ -171,16 +199,63 @@ jobs:
           fi
           ./build.sh ${{ inputs.model }}
 
-      - name: Delete Old Cache
+      - name: Save Toolchain Cache
+        continue-on-error: true
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            ./action_build/.ccache
+            ./action_build/staging_dir/host*
+            ./action_build/staging_dir/tool*
+          key: ${{ steps.cache-toolchain-restore.outputs.cache-primary-key }}
+
+      - name: Save Download Cache
+        if: ${{ inputs.model == 'S20-WIFI-NO' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            ./action_build/dl
+            ./action_build/tmp/go-build
+          key: ${{ steps.cache-downloads-restore.outputs.cache-primary-key }}
+
+      - name: Prune Old Caches
+        continue-on-error: true
+        env:
+          CACHE_OS: ${{ matrix.os }}
+          CACHE_MODEL: ${{ inputs.model }}
         run: |
-          # 获取缓存列表并删除
-          gh cache list --key ${{ matrix.os }}-${{ inputs.model }}- --json key --jq '.[] | .key' | while read -r key; do
-            gh cache delete "$key"
-          done
-          # 输出缓存状态
+          set -uo pipefail
+          prune_prefix() {
+            local prefix="$1"
+            local keep="$2"
+            gh cache list --key "$prefix" --limit 100 --json key,createdAt | \
+              jq -r --argjson keep "$keep" 'sort_by(.createdAt) | reverse | .[$keep:] | .[].key' | \
+              while read -r key; do
+                if [[ -n "$key" ]]; then
+                  gh cache delete "$key" || true
+                fi
+              done
+          }
+          # Keep the two newest generations of each cache type. Pruning runs
+          # only after the new caches above have had a chance to save.
+          prune_prefix "$CACHE_OS-$CACHE_MODEL-toolchain-" 2
+          prune_prefix "$CACHE_OS-$CACHE_MODEL-downloads-" 2
+          # Keep one legacy combined cache as a migration fallback.
+          gh cache list --key "$CACHE_OS-$CACHE_MODEL-" --limit 100 --json key,createdAt | \
+            jq -r --arg prefix "$CACHE_OS-$CACHE_MODEL-" \
+              'map(select(.key | test("^" + $prefix + "[0-9a-f]{64}-"))) | sort_by(.createdAt) | reverse | .[1:] | .[].key' | \
+            while read -r key; do
+              if [[ -n "$key" ]]; then
+                gh cache delete "$key" || true
+              fi
+            done
           echo "========cache status========"
-          echo "ccache: $(du -sh ./action_build/.ccache | cut -f 1)"
-          echo "staging: $(du -sh ./action_build/staging_dir | cut -f 1)"
+          echo "ccache: $(du -sh ./action_build/.ccache 2>/dev/null | cut -f 1)"
+          echo "staging: $(du -sh ./action_build/staging_dir 2>/dev/null | cut -f 1)"
+          echo "downloads: $(du -sh ./action_build/dl 2>/dev/null | cut -f 1)"
+          echo "go-build: $(du -sh ./action_build/tmp/go-build 2>/dev/null | cut -f 1)"
+          CCACHE_DIR="$PWD/action_build/.ccache" ccache --show-stats 2>/dev/null || true
 
       - name: Machine Information (Post-build)
         run: |
@@ -204,6 +279,8 @@ jobs:
           echo "[Build Outputs]"
           du -sh ./action_build/.ccache 2>/dev/null || true
           du -sh ./action_build/staging_dir 2>/dev/null || true
+          du -sh ./action_build/dl 2>/dev/null || true
+          du -sh ./action_build/tmp/go-build 2>/dev/null || true
           du -sh ./firmware 2>/dev/null || true
           echo "Firmware file count: $(ls -1 ./firmware 2>/dev/null | wc -l)"
           echo "===================================================="
